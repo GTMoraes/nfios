@@ -9,18 +9,22 @@ permissions:
 
 jobs:
   ipa:
-    runs-on: macos-26
+    # Imagem com Xcode 27 e o SDK do iOS 27: a partir de abril de 2027 o App Store Connect
+    # recusa builds feitos com SDK anterior (aviso ITMS-90725). Antes era macos-26.
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
       - name: Escolher o Xcode mais novo
         run: |
-          ls -d /Applications/Xcode*.app
-          XC=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
-          sudo xcode-select -s "$XC"
+          ls -d /Applications/Xcode*.app || true
+          XC=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -vi beta | sort -V | tail -1 || true)
+          if [ -n "$XC" ]; then sudo xcode-select -s "$XC"; else echo "uso o Xcode padrao da imagem"; fi
           xcodebuild -version
-          xcrun --sdk iphoneos --show-sdk-version
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "SDK do iOS: $SDK"
+          case "$SDK" in 2[7-9]*|[3-9][0-9]*) ;; *) echo "::warning::SDK $SDK: a partir de abril de 2027 a Apple exige o do iOS 27 ou mais novo";; esac
 
       - name: Cache do Rust (servidor local)
         uses: actions/cache@v4
